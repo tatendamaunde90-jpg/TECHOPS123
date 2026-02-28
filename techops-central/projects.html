@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechOps Central — Projects</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<div class="app-layout">
+
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <header class="header">
+    <div>
+      <div class="header-title">Project Tracker</div>
+      <div class="header-subtitle">Manage and monitor active projects</div>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <!-- Metrics -->
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <span class="metric-icon">📁</span>
+        <div class="metric-label">Total Projects</div>
+        <div class="metric-value" id="m-total">—</div>
+        <div class="metric-sub" id="m-totalSub">—</div>
+      </div>
+      <div class="metric-card warning">
+        <span class="metric-icon">🔄</span>
+        <div class="metric-label">In Progress</div>
+        <div class="metric-value" id="m-inprog">—</div>
+        <div class="metric-sub">Active now</div>
+      </div>
+      <div class="metric-card danger">
+        <span class="metric-icon">⚠️</span>
+        <div class="metric-label">Overdue</div>
+        <div class="metric-value" id="m-overdue">—</div>
+        <div class="metric-sub">Past deadline</div>
+      </div>
+      <div class="metric-card success">
+        <span class="metric-icon">✅</span>
+        <div class="metric-label">Completed</div>
+        <div class="metric-value" id="m-done">—</div>
+        <div class="metric-sub">Delivered</div>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="card" style="padding:0;">
+      <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
+        <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+          <div class="search-wrapper">
+            <input type="text" id="searchInput" class="search-input" placeholder="Search projects..." oninput="applyFilters()">
+          </div>
+          <select class="filter-select" id="statusFilter" onchange="applyFilters()">
+            <option value="All">All Statuses</option>
+            <option>Not Started</option>
+            <option>In Progress</option>
+            <option>On Hold</option>
+            <option>Completed</option>
+            <option>Cancelled</option>
+          </select>
+          <select class="filter-select" id="leadFilter" onchange="applyFilters()">
+            <option value="All">All Leads</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()">+ Add Project</button>
+      </div>
+
+      <div class="table-wrapper" style="border:none;">
+        <table class="data-table" id="projectsTable">
+          <thead>
+            <tr>
+              <th class="sortable" onclick="sortBy('name')">Project Name <span class="sort-icon"></span></th>
+              <th class="sortable" onclick="sortBy('client')">Client <span class="sort-icon"></span></th>
+              <th>Status</th>
+              <th class="sortable" onclick="sortBy('startDate')">Start Date <span class="sort-icon"></span></th>
+              <th class="sortable" onclick="sortBy('deadline')">Deadline <span class="sort-icon"></span></th>
+              <th class="sortable" onclick="sortBy('budget')">Budget <span class="sort-icon"></span></th>
+              <th>Lead</th>
+              <th>Progress</th>
+              <th style="text-align:center;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="projectsBody"></tbody>
+        </table>
+        <div id="emptyProjects" class="empty-state hidden">
+          <span class="empty-state-icon">📁</span>
+          <h3>No projects found</h3>
+          <p>Try adjusting filters or add a new project.</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="projectModal">
+  <div class="modal" style="max-width:640px;">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Add Project</div>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editId">
+      <div class="form-row">
+        <div class="form-group" style="grid-column:1/-1;">
+          <label class="form-label" for="pName">Project Name <span class="required">*</span></label>
+          <input type="text" id="pName" class="form-input" placeholder="e.g. Network Upgrade — ZimTel">
+          <div class="field-error" id="pNameErr"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="pClient">Client <span class="required">*</span></label>
+          <input type="text" id="pClient" class="form-input" placeholder="Client organisation">
+          <div class="field-error" id="pClientErr"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pLead">Assigned Lead <span class="required">*</span></label>
+          <input type="text" id="pLead" class="form-input" placeholder="Team member name">
+          <div class="field-error" id="pLeadErr"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="pStatus">Status <span class="required">*</span></label>
+          <select id="pStatus" class="form-select">
+            <option>Not Started</option>
+            <option>In Progress</option>
+            <option>On Hold</option>
+            <option>Completed</option>
+            <option>Cancelled</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pBudget">Budget (USD) <span class="required">*</span></label>
+          <input type="number" id="pBudget" class="form-input" placeholder="0" min="0">
+          <div class="field-error" id="pBudgetErr"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="pStart">Start Date <span class="required">*</span></label>
+          <input type="date" id="pStart" class="form-input">
+          <div class="field-error" id="pStartErr"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pDeadline">Deadline <span class="required">*</span></label>
+          <input type="date" id="pDeadline" class="form-input">
+          <div class="field-error" id="pDeadlineErr"></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pProgress">Progress (%) <span class="required">*</span></label>
+        <input type="number" id="pProgress" class="form-input" placeholder="0" min="0" max="100">
+        <div class="field-error" id="pProgressErr"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProject()">Save Project</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="js/data.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+  requireAuth();
+  renderSidebar('projects');
+
+  let sortState = { col: 'deadline', dir: 'asc' };
+
+  const statusBadge = {
+    'Not Started': 'badge-gray',
+    'In Progress': 'badge-blue',
+    'On Hold':     'badge-yellow',
+    'Completed':   'badge-green',
+    'Cancelled':   'badge-red',
+  };
+
+  function progressColor(pct) {
+    if (pct >= 80) return 'high';
+    if (pct >= 40) return 'mid';
+    return 'low';
+  }
+
+  function updateMetrics() {
+    const p = AppData.projects;
+    const todayStr = today();
+    const overdue = p.filter(x => x.deadline < todayStr && !['Completed','Cancelled'].includes(x.status));
+    document.getElementById('m-total').textContent    = p.length;
+    document.getElementById('m-totalSub').textContent = `${p.filter(x=>x.status==='On Hold').length} on hold`;
+    document.getElementById('m-inprog').textContent   = p.filter(x => x.status === 'In Progress').length;
+    document.getElementById('m-overdue').textContent  = overdue.length;
+    document.getElementById('m-done').textContent     = p.filter(x => x.status === 'Completed').length;
+  }
+
+  function populateLeadFilter() {
+    const leads = [...new Set(AppData.projects.map(p => p.lead))].sort();
+    const sel = document.getElementById('leadFilter');
+    sel.innerHTML = '<option value="All">All Leads</option>' +
+      leads.map(l => `<option>${l}</option>`).join('');
+  }
+
+  function applyFilters() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const status = document.getElementById('statusFilter').value;
+    const lead   = document.getElementById('leadFilter').value;
+    const todayStr = today();
+
+    let data = [...AppData.projects];
+
+    if (status !== 'All') data = data.filter(p => p.status === status);
+    if (lead !== 'All')   data = data.filter(p => p.lead === lead);
+    if (search) data = data.filter(p =>
+      p.name.toLowerCase().includes(search) ||
+      p.client.toLowerCase().includes(search)
+    );
+
+    // Sort
+    data.sort((a, b) => {
+      const va = a[sortState.col], vb = b[sortState.col];
+      const cmp = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb));
+      return sortState.dir === 'asc' ? cmp : -cmp;
+    });
+
+    const tbody = document.getElementById('projectsBody');
+    const empty = document.getElementById('emptyProjects');
+
+    if (data.length === 0) {
+      tbody.innerHTML = '';
+      empty.classList.remove('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+
+    tbody.innerHTML = data.map(p => {
+      const overdue = p.deadline < todayStr && !['Completed','Cancelled'].includes(p.status);
+      const pct = Math.max(0, Math.min(100, p.progress));
+      return `
+        <tr class="${overdue ? 'overdue-row' : ''}">
+          <td style="font-weight:600;max-width:200px;">${p.name}${overdue ? ' <span class="overdue-badge">⚠ Overdue</span>' : ''}</td>
+          <td>${p.client}</td>
+          <td><span class="badge ${statusBadge[p.status] || 'badge-gray'}">${p.status}</span></td>
+          <td>${formatDate(p.startDate)}</td>
+          <td style="color:${overdue ? 'var(--danger)' : 'inherit'};font-weight:${overdue ? 600 : 400};">${formatDate(p.deadline)}</td>
+          <td>${formatCurrency(p.budget)}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div style="width:26px;height:26px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;color:#fff;flex-shrink:0;">${getInitials(p.lead)}</div>
+              <span style="font-size:0.82rem;">${p.lead}</span>
+            </div>
+          </td>
+          <td>
+            <div class="progress-container">
+              <div class="progress-bar">
+                <div class="progress-fill ${progressColor(pct)}" style="width:${pct}%"></div>
+              </div>
+              <span class="progress-label">${pct}%</span>
+            </div>
+          </td>
+          <td style="text-align:center;white-space:nowrap;">
+            <button class="btn btn-ghost btn-sm" onclick="openModal(${p.id})" title="Edit">✏️</button>
+            <button class="btn btn-danger btn-sm" onclick="confirmDelete(${p.id})" title="Delete">🗑</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function sortBy(col) {
+    if (sortState.col === col) {
+      sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+    } else {
+      sortState.col = col;
+      sortState.dir = 'asc';
+    }
+    // Update header icons
+    document.querySelectorAll('.data-table th').forEach(th => {
+      th.classList.remove('sort-asc', 'sort-desc');
+    });
+    const clicked = [...document.querySelectorAll('.data-table th')].find(th => th.onclick && th.onclick.toString().includes(`'${col}'`));
+    if (clicked) clicked.classList.add(sortState.dir === 'asc' ? 'sort-asc' : 'sort-desc');
+    applyFilters();
+  }
+
+  function openModal(id = null) {
+    clearErrors('projectForm');
+    document.getElementById('editId').value = id || '';
+    document.getElementById('modalTitle').textContent = id ? 'Edit Project' : 'Add Project';
+
+    const fields = ['pName','pClient','pLead','pBudget','pStart','pDeadline','pProgress'];
+    fields.forEach(f => {
+      const el = document.getElementById(f);
+      if (el) el.value = '';
+    });
+    document.getElementById('pStatus').value = 'Not Started';
+
+    if (id) {
+      const p = getRecord('projects', id);
+      if (p) {
+        document.getElementById('pName').value     = p.name;
+        document.getElementById('pClient').value   = p.client;
+        document.getElementById('pLead').value     = p.lead;
+        document.getElementById('pStatus').value   = p.status;
+        document.getElementById('pBudget').value   = p.budget;
+        document.getElementById('pStart').value    = p.startDate;
+        document.getElementById('pDeadline').value = p.deadline;
+        document.getElementById('pProgress').value = p.progress;
+      }
+    }
+
+    document.getElementById('projectModal').classList.add('active');
+  }
+
+  function closeModal() {
+    document.getElementById('projectModal').classList.remove('active');
+  }
+
+  function validateProjectForm() {
+    let ok = true;
+    ok &= validateField('pName',     'Project name is required',   !document.getElementById('pName').value.trim());
+    ok &= validateField('pClient',   'Client is required',         !document.getElementById('pClient').value.trim());
+    ok &= validateField('pLead',     'Assigned lead is required',  !document.getElementById('pLead').value.trim());
+    ok &= validateField('pBudget',   'Enter a valid budget',       isNaN(document.getElementById('pBudget').value) || document.getElementById('pBudget').value === '');
+    ok &= validateField('pStart',    'Start date is required',     !document.getElementById('pStart').value);
+    ok &= validateField('pDeadline', 'Deadline is required',       !document.getElementById('pDeadline').value);
+    const prog = parseInt(document.getElementById('pProgress').value);
+    ok &= validateField('pProgress', 'Progress must be 0–100',     isNaN(prog) || prog < 0 || prog > 100);
+    return Boolean(ok);
+  }
+
+  function saveProject() {
+    if (!validateProjectForm()) return;
+    const id = parseInt(document.getElementById('editId').value);
+    const data = {
+      name:      document.getElementById('pName').value.trim(),
+      client:    document.getElementById('pClient').value.trim(),
+      lead:      document.getElementById('pLead').value.trim(),
+      status:    document.getElementById('pStatus').value,
+      budget:    parseFloat(document.getElementById('pBudget').value),
+      startDate: document.getElementById('pStart').value,
+      deadline:  document.getElementById('pDeadline').value,
+      progress:  parseInt(document.getElementById('pProgress').value),
+    };
+    if (id) {
+      updateRecord('projects', id, data);
+      showToast('Project updated successfully');
+    } else {
+      addRecord('projects', data);
+      showToast('Project added successfully');
+    }
+    closeModal();
+    populateLeadFilter();
+    updateMetrics();
+    applyFilters();
+  }
+
+  function confirmDelete(id) {
+    const p = getRecord('projects', id);
+    if (!p) return;
+    if (confirm(`Delete "${p.name}"?\n\nThis action cannot be undone.`)) {
+      deleteRecord('projects', id);
+      showToast('Project deleted', 'error');
+      populateLeadFilter();
+      updateMetrics();
+      applyFilters();
+    }
+  }
+
+  // ── INIT ──
+  populateLeadFilter();
+  updateMetrics();
+  applyFilters();
+
+  // Close modal on overlay click
+  document.getElementById('projectModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+</script>
+</body>
+</html>

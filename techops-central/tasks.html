@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechOps Central — Task Manager</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<div class="app-layout">
+
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <header class="header">
+    <div>
+      <div class="header-title">Task Manager</div>
+      <div class="header-subtitle">Track day-to-day work items across the team</div>
+    </div>
+    <div id="readOnlyBanner" class="hidden" style="
+      display:flex;align-items:center;gap:8px;
+      background:#FEF3C7;border:1px solid #FDE68A;
+      color:#92400E;padding:0.4rem 0.9rem;border-radius:8px;
+      font-size:0.8rem;font-weight:600;">
+      🔒 Read-only — Standard Users cannot make changes
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <!-- Metrics -->
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <span class="metric-icon">📌</span>
+        <div class="metric-label">Total Tasks</div>
+        <div class="metric-value" id="m-total">—</div>
+        <div class="metric-sub" id="m-todoCount">—</div>
+      </div>
+      <div class="metric-card danger">
+        <span class="metric-icon">🔥</span>
+        <div class="metric-label">Overdue</div>
+        <div class="metric-value" id="m-overdue">—</div>
+        <div class="metric-sub">Action needed</div>
+      </div>
+      <div class="metric-card success">
+        <span class="metric-icon">🎯</span>
+        <div class="metric-label">Done</div>
+        <div class="metric-value" id="m-done">—</div>
+        <div class="metric-sub">Completed tasks</div>
+      </div>
+      <div class="metric-card warning">
+        <span class="metric-icon">⏳</span>
+        <div class="metric-label">In Progress</div>
+        <div class="metric-value" id="m-inprog">—</div>
+        <div class="metric-sub">Being worked on</div>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1.25rem;flex-wrap:wrap;">
+      <div class="search-wrapper">
+        <input type="text" id="searchInput" class="search-input" placeholder="Search tasks..." oninput="renderBoard()">
+      </div>
+      <select class="filter-select" id="priorityFilter" onchange="renderBoard()">
+        <option value="All">All Priorities</option>
+        <option>Urgent</option>
+        <option>High</option>
+        <option>Medium</option>
+        <option>Low</option>
+      </select>
+      <select class="filter-select" id="assigneeFilter" onchange="renderBoard()">
+        <option value="All">All Assignees</option>
+      </select>
+      <div style="flex:1;"></div>
+      <button class="btn btn-primary" onclick="openModal()">+ Add Task</button>
+    </div>
+
+    <!-- Kanban Board -->
+    <div class="kanban-board" id="taskBoard"></div>
+
+  </main>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="taskModal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Add Task</div>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editId">
+      <div class="form-group">
+        <label class="form-label" for="tTitle">Task Title <span class="required">*</span></label>
+        <input type="text" id="tTitle" class="form-input" placeholder="What needs to be done?">
+        <div class="field-error" id="tTitleErr"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tDesc">Description <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+        <textarea id="tDesc" class="form-textarea" placeholder="Additional context or details..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="tAssignee">Assignee <span class="required">*</span></label>
+          <input type="text" id="tAssignee" class="form-input" placeholder="Team member name">
+          <div class="field-error" id="tAssigneeErr"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="tPriority">Priority <span class="required">*</span></label>
+          <select id="tPriority" class="form-select">
+            <option>Low</option>
+            <option selected>Medium</option>
+            <option>High</option>
+            <option>Urgent</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="tDueDate">Due Date <span class="required">*</span></label>
+          <input type="date" id="tDueDate" class="form-input">
+          <div class="field-error" id="tDueDateErr"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="tProject">Linked Project</label>
+          <select id="tProject" class="form-select">
+            <option value="">— None —</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tColumn">Board Column <span class="required">*</span></label>
+        <select id="tColumn" class="form-select">
+          <option>To Do</option>
+          <option>In Progress</option>
+          <option>Done</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTask()">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- PERMISSION DENIED MODAL -->
+<div class="modal-overlay" id="permissionModal">
+  <div class="modal" style="max-width:400px;text-align:center;">
+    <div class="modal-body" style="padding:2.5rem 2rem;">
+      <div style="font-size:3rem;margin-bottom:1rem;">🔒</div>
+      <h2 style="font-size:1.1rem;font-weight:800;color:var(--text);margin-bottom:0.5rem;">Permission Denied</h2>
+      <p style="font-size:0.875rem;color:var(--text-muted);line-height:1.6;margin-bottom:1.5rem;">
+        Your account (<strong id="permUserName"></strong>) has <strong>Standard User</strong> access.<br>
+        Only Administrators can add, edit, delete, or move tasks.
+      </p>
+      <div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:0.75rem;font-size:0.78rem;color:#92400E;margin-bottom:1.5rem;">
+        💡 Contact your Administrator to request elevated access.
+      </div>
+      <button class="btn btn-primary" onclick="closePermissionModal()" style="width:100%;">Got it</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="js/data.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+  const _currentUser = requireAuth();
+  renderSidebar('tasks');
+
+  // ── ROLE GUARD ──────────────────────────────────────────
+  const isAdmin = _currentUser && _currentUser.role === 'Administrator';
+
+  function requireAdmin() {
+    if (isAdmin) return true;
+    document.getElementById('permUserName').textContent = _currentUser ? _currentUser.name : 'Unknown';
+    document.getElementById('permissionModal').classList.add('active');
+    return false;
+  }
+
+  function closePermissionModal() {
+    document.getElementById('permissionModal').classList.remove('active');
+  }
+
+  // Show read-only banner for Standard Users
+  if (!isAdmin) {
+    const banner = document.getElementById('readOnlyBanner');
+    banner.classList.remove('hidden');
+    banner.style.display = 'flex';
+  }
+
+  const COLUMNS = ['To Do', 'In Progress', 'Done'];
+  const COL_ICONS = { 'To Do': '📋', 'In Progress': '⚡', 'Done': '✅' };
+
+  const PRIORITY_BADGE = {
+    Urgent: 'badge-red',
+    High:   'badge-orange',
+    Medium: 'badge-blue',
+    Low:    'badge-gray',
+  };
+
+  const PRIORITY_COLOR = {
+    Urgent: '#EF4444',
+    High:   '#F59E0B',
+    Medium: '#0EA5E9',
+    Low:    '#9DAABF',
+  };
+
+  function updateMetrics() {
+    const t = AppData.tasks;
+    const todayStr = today();
+    const overdue  = t.filter(x => x.dueDate < todayStr && x.column !== 'Done');
+    document.getElementById('m-total').textContent   = t.length;
+    document.getElementById('m-todoCount').textContent = `${t.filter(x=>x.column==='To Do').length} to do`;
+    document.getElementById('m-overdue').textContent = overdue.length;
+    document.getElementById('m-done').textContent    = t.filter(x => x.column === 'Done').length;
+    document.getElementById('m-inprog').textContent  = t.filter(x => x.column === 'In Progress').length;
+  }
+
+  function populateAssigneeFilter() {
+    const people = [...new Set(AppData.tasks.map(x => x.assignee))].sort();
+    const sel = document.getElementById('assigneeFilter');
+    sel.innerHTML = '<option value="All">All Assignees</option>' +
+      people.map(p => `<option>${p}</option>`).join('');
+  }
+
+  function populateProjectDropdown() {
+    const sel = document.getElementById('tProject');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">— None —</option>' +
+      AppData.projects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  }
+
+  function getFilteredTasks() {
+    const search   = document.getElementById('searchInput').value.toLowerCase();
+    const priority = document.getElementById('priorityFilter').value;
+    const assignee = document.getElementById('assigneeFilter').value;
+    let data = [...AppData.tasks];
+    if (priority !== 'All') data = data.filter(x => x.priority === priority);
+    if (assignee !== 'All') data = data.filter(x => x.assignee === assignee);
+    if (search) data = data.filter(x => x.title.toLowerCase().includes(search) || (x.description || '').toLowerCase().includes(search));
+    return data;
+  }
+
+  function renderBoard() {
+    const tasks = getFilteredTasks();
+    const board = document.getElementById('taskBoard');
+    board.innerHTML = '';
+    const todayStr = today();
+
+    COLUMNS.forEach(col => {
+      const colTasks = tasks.filter(t => t.column === col);
+
+      const colEl = document.createElement('div');
+      colEl.className = 'kanban-col';
+      colEl.dataset.col = col;
+      colEl.style.flex = '1';
+      colEl.style.minWidth = '280px';
+
+      colEl.innerHTML = `
+        <div class="kanban-col-header">
+          <div class="col-title">${COL_ICONS[col]} ${col}</div>
+          <span class="col-count">${colTasks.length}</span>
+        </div>
+        <div class="kanban-cards" id="col-${col.replace(/ /g,'_')}">
+          ${colTasks.length === 0
+            ? '<div style="text-align:center;padding:2rem 0;font-size:0.78rem;color:var(--text-light);">Drop tasks here</div>'
+            : colTasks.map(t => taskCardHTML(t, todayStr)).join('')
+          }
+        </div>
+        <button class="add-card-btn" onclick="openModal(null, '${col}')">+ Add task</button>
+      `;
+
+      // Drag events
+      colEl.addEventListener('dragover', e => { e.preventDefault(); colEl.classList.add('drag-over'); });
+      colEl.addEventListener('dragleave', () => colEl.classList.remove('drag-over'));
+      colEl.addEventListener('drop', e => {
+        e.preventDefault();
+        colEl.classList.remove('drag-over');
+        if (!requireAdmin()) return;
+        const id = parseInt(e.dataTransfer.getData('text/plain'));
+        updateRecord('tasks', id, { column: col });
+        updateMetrics();
+        renderBoard();
+        showToast(`Moved to "${col}"`);
+      });
+
+      board.appendChild(colEl);
+    });
+
+    // Wire draggable
+    document.querySelectorAll('.kanban-card').forEach(card => {
+      card.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('text/plain', card.dataset.id);
+        setTimeout(() => card.classList.add('dragging'), 0);
+      });
+      card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    });
+  }
+
+  function taskCardHTML(t, todayStr) {
+    const overdue = t.dueDate < todayStr && t.column !== 'Done';
+    const project = t.projectId ? AppData.projects.find(p => p.id === t.projectId) : null;
+    const isHighPriority = t.priority === 'Urgent' || t.priority === 'High';
+
+    return `
+      <div class="kanban-card priority-${t.priority.toLowerCase()}" draggable="true" data-id="${t.id}"
+           style="border-left-color:${PRIORITY_COLOR[t.priority]};">
+        <div class="card-top">
+          <div class="card-name" style="flex:1;">${t.title}</div>
+          <span class="badge ${PRIORITY_BADGE[t.priority]}" style="font-size:0.65rem;flex-shrink:0;">${t.priority}</span>
+        </div>
+        ${t.description ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.4rem;line-height:1.4;">${t.description.length > 60 ? t.description.slice(0,60)+'…' : t.description}</div>` : ''}
+        <div class="card-meta">
+          <div class="card-meta-row">👤 ${t.assignee}</div>
+          <div class="card-meta-row ${overdue ? 'text-danger' : ''}">
+            📅 ${formatDate(t.dueDate)} ${overdue ? '⚠️ Overdue' : ''}
+          </div>
+          ${project ? `<div class="card-meta-row" style="color:var(--accent);">📁 ${project.name.length>35?project.name.slice(0,35)+'…':project.name}</div>` : ''}
+        </div>
+        <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
+          <select class="filter-select" style="flex:1;font-size:0.72rem;padding:0.3rem 0.4rem;"
+            onchange="moveTask(${t.id}, this.value)">
+            ${COLUMNS.map(c => `<option ${c===t.column?'selected':''}>${c}</option>`).join('')}
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="openModal(${t.id})" title="Edit">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDelete(${t.id})" title="Delete">🗑</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function moveTask(id, col) {
+    if (!requireAdmin()) return;
+    updateRecord('tasks', id, { column: col });
+    updateMetrics();
+    renderBoard();
+    showToast(`Moved to "${col}"`);
+  }
+
+  function openModal(id = null, defaultCol = 'To Do') {
+    if (!requireAdmin()) return;
+    populateProjectDropdown();
+    document.getElementById('editId').value = id || '';
+    document.getElementById('modalTitle').textContent = id ? 'Edit Task' : 'Add Task';
+    ['tTitle','tAssignee'].forEach(f => document.getElementById(f).value = '');
+    document.getElementById('tDesc').value     = '';
+    document.getElementById('tDueDate').value  = '';
+    document.getElementById('tPriority').value = 'Medium';
+    document.getElementById('tColumn').value   = defaultCol;
+    document.getElementById('tProject').value  = '';
+
+    if (id) {
+      const t = getRecord('tasks', id);
+      if (t) {
+        document.getElementById('tTitle').value    = t.title;
+        document.getElementById('tDesc').value     = t.description || '';
+        document.getElementById('tAssignee').value = t.assignee;
+        document.getElementById('tPriority').value = t.priority;
+        document.getElementById('tDueDate').value  = t.dueDate;
+        document.getElementById('tProject').value  = t.projectId || '';
+        document.getElementById('tColumn').value   = t.column;
+      }
+    }
+
+    document.getElementById('taskModal').classList.add('active');
+  }
+
+  function closeModal() {
+    document.getElementById('taskModal').classList.remove('active');
+  }
+
+  function saveTask() {
+    let ok = true;
+    ok &= validateField('tTitle',    'Task title is required', !document.getElementById('tTitle').value.trim());
+    ok &= validateField('tAssignee', 'Assignee is required',   !document.getElementById('tAssignee').value.trim());
+    ok &= validateField('tDueDate',  'Due date is required',   !document.getElementById('tDueDate').value);
+    if (!Boolean(ok)) return;
+
+    const id = parseInt(document.getElementById('editId').value);
+    const projId = document.getElementById('tProject').value;
+    const data = {
+      title:       document.getElementById('tTitle').value.trim(),
+      description: document.getElementById('tDesc').value.trim(),
+      assignee:    document.getElementById('tAssignee').value.trim(),
+      priority:    document.getElementById('tPriority').value,
+      dueDate:     document.getElementById('tDueDate').value,
+      column:      document.getElementById('tColumn').value,
+      projectId:   projId ? parseInt(projId) : null,
+    };
+
+    if (id) {
+      updateRecord('tasks', id, data);
+      showToast('Task updated');
+    } else {
+      addRecord('tasks', data);
+      showToast('Task added');
+    }
+
+    closeModal();
+    populateAssigneeFilter();
+    updateMetrics();
+    renderBoard();
+  }
+
+  function confirmDelete(id) {
+    if (!requireAdmin()) return;
+    const t = getRecord('tasks', id);
+    if (!t) return;
+    if (confirm(`Delete task "${t.title}"?\n\nThis cannot be undone.`)) {
+      deleteRecord('tasks', id);
+      showToast('Task deleted', 'error');
+      populateAssigneeFilter();
+      updateMetrics();
+      renderBoard();
+    }
+  }
+
+  // Init
+  populateAssigneeFilter();
+  updateMetrics();
+  renderBoard();
+
+  document.getElementById('taskModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  document.getElementById('permissionModal').addEventListener('click', function(e) {
+    if (e.target === this) closePermissionModal();
+  });
+</script>
+</body>
+</html>

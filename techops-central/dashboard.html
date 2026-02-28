@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechOps Central — Dashboard</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<div class="app-layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <!-- HEADER -->
+  <header class="header">
+    <div>
+      <div class="header-title">Dashboard</div>
+      <div class="header-subtitle" id="dashDate">—</div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="main-content">
+
+    <div class="page-header">
+      <h1 class="page-title">Operations Overview</h1>
+      <p class="page-subtitle">Live summary across all active modules</p>
+    </div>
+
+    <!-- METRICS ROW: PROJECTS -->
+    <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:0.75rem;">📁 Projects</div>
+    <div class="metrics-grid" style="margin-bottom:1.5rem;">
+      <div class="metric-card">
+        <span class="metric-icon">📁</span>
+        <div class="metric-label">Total Projects</div>
+        <div class="metric-value" id="m-totalProjects">—</div>
+        <div class="metric-sub" id="m-projectsSub">—</div>
+      </div>
+      <div class="metric-card warning">
+        <span class="metric-icon">🔄</span>
+        <div class="metric-label">In Progress</div>
+        <div class="metric-value" id="m-inProgress">—</div>
+        <div class="metric-sub">Active projects</div>
+      </div>
+      <div class="metric-card danger">
+        <span class="metric-icon">⚠️</span>
+        <div class="metric-label">Overdue</div>
+        <div class="metric-value" id="m-overdue">—</div>
+        <div class="metric-sub">Past deadline</div>
+      </div>
+      <div class="metric-card success">
+        <span class="metric-icon">✅</span>
+        <div class="metric-label">Completed</div>
+        <div class="metric-value" id="m-completed">—</div>
+        <div class="metric-sub">This year</div>
+      </div>
+    </div>
+
+    <!-- METRICS ROW: PIPELINE -->
+    <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:0.75rem;">💼 Sales Pipeline</div>
+    <div class="metrics-grid" style="margin-bottom:1.5rem;">
+      <div class="metric-card">
+        <span class="metric-icon">💰</span>
+        <div class="metric-label">Pipeline Value</div>
+        <div class="metric-value" id="m-pipelineValue" style="font-size:1.4rem;">—</div>
+        <div class="metric-sub">Open opportunities</div>
+      </div>
+      <div class="metric-card success">
+        <span class="metric-icon">🏆</span>
+        <div class="metric-label">Deals Won</div>
+        <div class="metric-value" id="m-won">—</div>
+        <div class="metric-sub" id="m-wonValue">—</div>
+      </div>
+      <div class="metric-card purple">
+        <span class="metric-icon">📋</span>
+        <div class="metric-label">Open Deals</div>
+        <div class="metric-value" id="m-openDeals">—</div>
+        <div class="metric-sub">Across all stages</div>
+      </div>
+      <div class="metric-card danger">
+        <span class="metric-icon">❌</span>
+        <div class="metric-label">Deals Lost</div>
+        <div class="metric-value" id="m-lost">—</div>
+        <div class="metric-sub" id="m-lostValue">—</div>
+      </div>
+    </div>
+
+    <!-- METRICS ROW: TASKS -->
+    <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:0.75rem;">✅ Tasks</div>
+    <div class="metrics-grid" style="margin-bottom:2rem;">
+      <div class="metric-card">
+        <span class="metric-icon">📌</span>
+        <div class="metric-label">Total Tasks</div>
+        <div class="metric-value" id="m-totalTasks">—</div>
+        <div class="metric-sub">All columns</div>
+      </div>
+      <div class="metric-card danger">
+        <span class="metric-icon">🔥</span>
+        <div class="metric-label">Overdue Tasks</div>
+        <div class="metric-value" id="m-overdueTasks">—</div>
+        <div class="metric-sub">Action needed</div>
+      </div>
+      <div class="metric-card success">
+        <span class="metric-icon">🎯</span>
+        <div class="metric-label">Done This Week</div>
+        <div class="metric-value" id="m-doneWeek">—</div>
+        <div class="metric-sub">Completed tasks</div>
+      </div>
+      <div class="metric-card warning">
+        <span class="metric-icon">⏳</span>
+        <div class="metric-label">In Progress</div>
+        <div class="metric-value" id="m-taskInProgress">—</div>
+        <div class="metric-sub">Being worked on</div>
+      </div>
+    </div>
+
+    <!-- BOTTOM SECTIONS -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+
+      <!-- Overdue Projects -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">⚠ Overdue Projects</div>
+          <a href="projects.html" style="font-size:0.78rem;color:var(--accent);text-decoration:none;font-weight:600;">View all →</a>
+        </div>
+        <div id="overdueProjectsList"></div>
+      </div>
+
+      <!-- Hot Pipeline -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🔥 Hot Pipeline (Negotiation)</div>
+          <a href="pipeline.html" style="font-size:0.78rem;color:var(--accent);text-decoration:none;font-weight:600;">View all →</a>
+        </div>
+        <div id="hotPipelineList"></div>
+      </div>
+
+    </div>
+
+  </main>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="js/data.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+  const user = requireAuth();
+  renderSidebar('dashboard');
+
+  // Set date
+  document.getElementById('dashDate').textContent =
+    new Date().toLocaleDateString('en-GB', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
+  function loadDashboard() {
+    const todayStr = today();
+    const p = AppData.projects;
+    const pl = AppData.pipeline;
+    const t = AppData.tasks;
+
+    // Projects
+    const inProg  = p.filter(x => x.status === 'In Progress');
+    const done    = p.filter(x => x.status === 'Completed');
+    const overdue = p.filter(x => x.deadline < todayStr && !['Completed','Cancelled'].includes(x.status));
+
+    setText('m-totalProjects', p.length);
+    setText('m-projectsSub', `${done.length} completed`);
+    setText('m-inProgress', inProg.length);
+    setText('m-overdue', overdue.length);
+    setText('m-completed', done.length);
+
+    // Pipeline
+    const won      = pl.filter(x => x.stage === 'Won');
+    const lost     = pl.filter(x => x.stage === 'Lost');
+    const openDeals = pl.filter(x => !['Won','Lost'].includes(x.stage));
+    const pipeVal  = openDeals.reduce((s,x) => s + Number(x.value), 0);
+    const wonVal   = won.reduce((s,x) => s + Number(x.value), 0);
+    const lostVal  = lost.reduce((s,x) => s + Number(x.value), 0);
+
+    setText('m-pipelineValue', formatCurrency(pipeVal));
+    setText('m-won', won.length);
+    setText('m-wonValue', formatCurrency(wonVal) + ' value');
+    setText('m-openDeals', openDeals.length);
+    setText('m-lost', lost.length);
+    setText('m-lostValue', formatCurrency(lostVal) + ' value');
+
+    // Tasks
+    const overdueTasks   = t.filter(x => x.dueDate < todayStr && x.column !== 'Done');
+    const doneThisWeek   = t.filter(x => x.column === 'Done');
+    const taskInProgress = t.filter(x => x.column === 'In Progress');
+
+    setText('m-totalTasks', t.length);
+    setText('m-overdueTasks', overdueTasks.length);
+    setText('m-doneWeek', doneThisWeek.length);
+    setText('m-taskInProgress', taskInProgress.length);
+
+    // Overdue projects list
+    const opdList = document.getElementById('overdueProjectsList');
+    if (overdue.length === 0) {
+      opdList.innerHTML = `<div class="empty-state" style="padding:2rem;"><span class="empty-state-icon">🎉</span><p>No overdue projects!</p></div>`;
+    } else {
+      opdList.innerHTML = overdue.map(x => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0.6rem 0;border-bottom:1px solid var(--border);">
+          <div>
+            <div style="font-size:0.85rem;font-weight:600;">${x.name}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);">${x.client}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:0.75rem;color:var(--danger);font-weight:600;">Due ${formatDate(x.deadline)}</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);">${x.lead}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Hot pipeline
+    const hotList = document.getElementById('hotPipelineList');
+    const negotiation = pl.filter(x => x.stage === 'Negotiation');
+    if (negotiation.length === 0) {
+      hotList.innerHTML = `<div class="empty-state" style="padding:2rem;"><span class="empty-state-icon">💼</span><p>No deals in negotiation</p></div>`;
+    } else {
+      hotList.innerHTML = negotiation.map(x => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0.6rem 0;border-bottom:1px solid var(--border);">
+          <div>
+            <div style="font-size:0.85rem;font-weight:600;">${x.client}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);">${x.solution.length > 45 ? x.solution.slice(0,45)+'…' : x.solution}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:0.85rem;font-weight:700;color:var(--success);">${formatCurrency(x.value)}</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);">Close ${formatDate(x.closeDate)}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

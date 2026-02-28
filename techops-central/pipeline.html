@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechOps Central — Sales Pipeline</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<div class="app-layout">
+
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <header class="header">
+    <div>
+      <div class="header-title">Sales Pipeline</div>
+      <div class="header-subtitle">Track opportunities from lead to close</div>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <!-- Metrics -->
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <span class="metric-icon">💰</span>
+        <div class="metric-label">Open Pipeline</div>
+        <div class="metric-value" id="m-pipelineVal" style="font-size:1.35rem;">—</div>
+        <div class="metric-sub" id="m-openCount">—</div>
+      </div>
+      <div class="metric-card success">
+        <span class="metric-icon">🏆</span>
+        <div class="metric-label">Won</div>
+        <div class="metric-value" id="m-wonCount">—</div>
+        <div class="metric-sub" id="m-wonVal">—</div>
+      </div>
+      <div class="metric-card danger">
+        <span class="metric-icon">❌</span>
+        <div class="metric-label">Lost</div>
+        <div class="metric-value" id="m-lostCount">—</div>
+        <div class="metric-sub" id="m-lostVal">—</div>
+      </div>
+      <div class="metric-card purple">
+        <span class="metric-icon">📊</span>
+        <div class="metric-label">Win Rate</div>
+        <div class="metric-value" id="m-winRate">—</div>
+        <div class="metric-sub">Won vs closed deals</div>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1.25rem;flex-wrap:wrap;">
+      <select class="filter-select" id="salespersonFilter" onchange="renderBoard()">
+        <option value="All">All Salespeople</option>
+      </select>
+      <div style="flex:1;"></div>
+      <button class="btn btn-primary" onclick="openModal()">+ Add Opportunity</button>
+    </div>
+
+    <!-- Kanban Board -->
+    <div class="kanban-board" id="kanbanBoard"></div>
+
+  </main>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="pipelineModal">
+  <div class="modal" style="max-width:580px;">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Add Opportunity</div>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editId">
+      <div class="form-group">
+        <label class="form-label" for="oClient">Client Name <span class="required">*</span></label>
+        <input type="text" id="oClient" class="form-input" placeholder="Company name">
+        <div class="field-error" id="oClientErr"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="oSolution">Solution / Service Type <span class="required">*</span></label>
+        <input type="text" id="oSolution" class="form-input" placeholder="e.g. Network Refresh & SD-WAN">
+        <div class="field-error" id="oSolutionErr"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="oValue">Estimated Value (USD) <span class="required">*</span></label>
+          <input type="number" id="oValue" class="form-input" placeholder="0" min="0">
+          <div class="field-error" id="oValueErr"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="oStage">Stage <span class="required">*</span></label>
+          <select id="oStage" class="form-select">
+            <option>Lead</option>
+            <option>Proposal</option>
+            <option>Negotiation</option>
+            <option>Won</option>
+            <option>Lost</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="oSalesperson">Assigned Salesperson <span class="required">*</span></label>
+          <input type="text" id="oSalesperson" class="form-input" placeholder="Salesperson name">
+          <div class="field-error" id="oSalespersonErr"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="oCloseDate">Expected Close Date <span class="required">*</span></label>
+          <input type="date" id="oCloseDate" class="form-input">
+          <div class="field-error" id="oCloseDateErr"></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="oNextAction">Next Action <span class="required">*</span></label>
+        <input type="text" id="oNextAction" class="form-input" placeholder="e.g. Schedule demo call">
+        <div class="field-error" id="oNextActionErr"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveOpportunity()">Save Opportunity</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="js/data.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+  requireAuth();
+  renderSidebar('pipeline');
+
+  const STAGES = ['Lead', 'Proposal', 'Negotiation', 'Won', 'Lost'];
+  const STAGE_ICONS = { Lead:'🎯', Proposal:'📄', Negotiation:'🤝', Won:'🏆', Lost:'❌' };
+  const STAGE_COLORS = { Lead:'#0EA5E9', Proposal:'#8B5CF6', Negotiation:'#F59E0B', Won:'#10B981', Lost:'#6B7A90' };
+
+  function updateMetrics() {
+    const pl = AppData.pipeline;
+    const open = pl.filter(x => !['Won','Lost'].includes(x.stage));
+    const won  = pl.filter(x => x.stage === 'Won');
+    const lost = pl.filter(x => x.stage === 'Lost');
+    const closed = won.length + lost.length;
+    const winRate = closed > 0 ? Math.round((won.length / closed) * 100) : 0;
+
+    document.getElementById('m-pipelineVal').textContent = formatCurrency(open.reduce((s,x)=>s+x.value,0));
+    document.getElementById('m-openCount').textContent   = `${open.length} open deals`;
+    document.getElementById('m-wonCount').textContent    = won.length;
+    document.getElementById('m-wonVal').textContent      = formatCurrency(won.reduce((s,x)=>s+x.value,0));
+    document.getElementById('m-lostCount').textContent   = lost.length;
+    document.getElementById('m-lostVal').textContent     = formatCurrency(lost.reduce((s,x)=>s+x.value,0));
+    document.getElementById('m-winRate').textContent     = winRate + '%';
+  }
+
+  function populateSalespersonFilter() {
+    const people = [...new Set(AppData.pipeline.map(x => x.salesperson))].sort();
+    const sel = document.getElementById('salespersonFilter');
+    sel.innerHTML = '<option value="All">All Salespeople</option>' +
+      people.map(p => `<option>${p}</option>`).join('');
+  }
+
+  function getFilteredData() {
+    const sp = document.getElementById('salespersonFilter').value;
+    let data = [...AppData.pipeline];
+    if (sp !== 'All') data = data.filter(x => x.salesperson === sp);
+    return data;
+  }
+
+  function renderBoard() {
+    const data = getFilteredData();
+    const board = document.getElementById('kanbanBoard');
+    board.innerHTML = '';
+
+    STAGES.forEach(stage => {
+      const cards = data.filter(x => x.stage === stage);
+      const stageValue = cards.reduce((s,x)=>s+x.value,0);
+
+      const col = document.createElement('div');
+      col.className = 'kanban-col';
+      col.dataset.stage = stage;
+
+      col.innerHTML = `
+        <div class="kanban-col-header">
+          <div>
+            <div class="col-title">${STAGE_ICONS[stage]} ${stage}</div>
+            ${cards.length > 0 ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">${formatCurrency(stageValue)}</div>` : ''}
+          </div>
+          <span class="col-count">${cards.length}</span>
+        </div>
+        <div class="kanban-cards" id="cards-${stage}">
+          ${cards.length === 0 ? '<div style="text-align:center;padding:1.5rem 0;font-size:0.78rem;color:var(--text-light);">Drop here</div>' : cards.map(cardHTML).join('')}
+        </div>
+        <button class="add-card-btn" onclick="openModal(null, '${stage}')">+ Add</button>
+      `;
+
+      // Drag over / drop
+      col.addEventListener('dragover', e => {
+        e.preventDefault();
+        col.classList.add('drag-over');
+      });
+      col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+      col.addEventListener('drop', e => {
+        e.preventDefault();
+        col.classList.remove('drag-over');
+        const id = parseInt(e.dataTransfer.getData('text/plain'));
+        updateRecord('pipeline', id, { stage });
+        updateMetrics();
+        renderBoard();
+        showToast(`Moved to ${stage}`);
+      });
+
+      board.appendChild(col);
+    });
+
+    // Wire up draggable cards
+    document.querySelectorAll('.kanban-card').forEach(card => {
+      card.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('text/plain', card.dataset.id);
+        setTimeout(() => card.classList.add('dragging'), 0);
+      });
+      card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    });
+  }
+
+  function cardHTML(o) {
+    return `
+      <div class="kanban-card stage-${o.stage.toLowerCase()}" draggable="true" data-id="${o.id}"
+           style="border-left-color:${STAGE_COLORS[o.stage]};">
+        <div class="card-top">
+          <div class="card-name">${o.client}</div>
+          <span class="badge badge-${o.stage==='Won'?'green':o.stage==='Lost'?'gray':o.stage==='Negotiation'?'yellow':o.stage==='Proposal'?'purple':'blue'}" style="font-size:0.65rem;">
+            ${o.stage}
+          </span>
+        </div>
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.5rem;line-height:1.4;">${o.solution.length > 50 ? o.solution.slice(0,50)+'…' : o.solution}</div>
+        <div style="font-size:1rem;font-weight:700;color:var(--success);margin-bottom:0.5rem;">${formatCurrency(o.value)}</div>
+        <div class="card-meta">
+          <div class="card-meta-row">👤 ${o.salesperson}</div>
+          <div class="card-meta-row">📅 Close ${formatDate(o.closeDate)}</div>
+          <div class="card-meta-row" style="color:var(--accent);">⚡ ${o.nextAction.length > 40 ? o.nextAction.slice(0,40)+'…' : o.nextAction}</div>
+        </div>
+        <div class="card-actions">
+          <select class="filter-select" style="flex:1;font-size:0.72rem;padding:0.3rem 0.5rem;"
+            onchange="moveStage(${o.id}, this.value)">
+            ${STAGES.map(s => `<option ${s===o.stage?'selected':''}>${s}</option>`).join('')}
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="openModal(${o.id})" title="Edit">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDelete(${o.id})" title="Delete">🗑</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function moveStage(id, stage) {
+    updateRecord('pipeline', id, { stage });
+    updateMetrics();
+    renderBoard();
+    showToast(`Moved to ${stage}`);
+  }
+
+  function openModal(id = null, defaultStage = 'Lead') {
+    document.getElementById('editId').value = id || '';
+    document.getElementById('modalTitle').textContent = id ? 'Edit Opportunity' : 'Add Opportunity';
+    ['oClient','oSolution','oSalesperson','oNextAction'].forEach(f => document.getElementById(f).value = '');
+    document.getElementById('oValue').value = '';
+    document.getElementById('oCloseDate').value = '';
+    document.getElementById('oStage').value = defaultStage;
+
+    if (id) {
+      const o = getRecord('pipeline', id);
+      if (o) {
+        document.getElementById('oClient').value      = o.client;
+        document.getElementById('oSolution').value    = o.solution;
+        document.getElementById('oValue').value       = o.value;
+        document.getElementById('oStage').value       = o.stage;
+        document.getElementById('oSalesperson').value = o.salesperson;
+        document.getElementById('oCloseDate').value   = o.closeDate;
+        document.getElementById('oNextAction').value  = o.nextAction;
+      }
+    }
+
+    document.getElementById('pipelineModal').classList.add('active');
+  }
+
+  function closeModal() {
+    document.getElementById('pipelineModal').classList.remove('active');
+  }
+
+  function saveOpportunity() {
+    let ok = true;
+    ok &= validateField('oClient',      'Client name is required',     !document.getElementById('oClient').value.trim());
+    ok &= validateField('oSolution',    'Solution type is required',   !document.getElementById('oSolution').value.trim());
+    ok &= validateField('oValue',       'Enter a valid value',         isNaN(document.getElementById('oValue').value) || document.getElementById('oValue').value === '');
+    ok &= validateField('oSalesperson', 'Salesperson is required',     !document.getElementById('oSalesperson').value.trim());
+    ok &= validateField('oCloseDate',   'Close date is required',      !document.getElementById('oCloseDate').value);
+    ok &= validateField('oNextAction',  'Next action is required',     !document.getElementById('oNextAction').value.trim());
+    if (!Boolean(ok)) return;
+
+    const id = parseInt(document.getElementById('editId').value);
+    const data = {
+      client:      document.getElementById('oClient').value.trim(),
+      solution:    document.getElementById('oSolution').value.trim(),
+      value:       parseFloat(document.getElementById('oValue').value),
+      stage:       document.getElementById('oStage').value,
+      salesperson: document.getElementById('oSalesperson').value.trim(),
+      closeDate:   document.getElementById('oCloseDate').value,
+      nextAction:  document.getElementById('oNextAction').value.trim(),
+    };
+
+    if (id) {
+      updateRecord('pipeline', id, data);
+      showToast('Opportunity updated');
+    } else {
+      addRecord('pipeline', data);
+      showToast('Opportunity added');
+    }
+
+    closeModal();
+    populateSalespersonFilter();
+    updateMetrics();
+    renderBoard();
+  }
+
+  function confirmDelete(id) {
+    const o = getRecord('pipeline', id);
+    if (!o) return;
+    if (confirm(`Delete opportunity with "${o.client}"?\n\nThis cannot be undone.`)) {
+      deleteRecord('pipeline', id);
+      showToast('Opportunity deleted', 'error');
+      populateSalespersonFilter();
+      updateMetrics();
+      renderBoard();
+    }
+  }
+
+  // Init
+  populateSalespersonFilter();
+  updateMetrics();
+  renderBoard();
+
+  document.getElementById('pipelineModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+</script>
+</body>
+</html>
